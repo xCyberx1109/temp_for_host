@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dot Art Creator</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #0d0d14;
+  color: #e0e0e0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Canvas Area */
+#canvas-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #080810;
+  position: relative;
+}
+
+#main-canvas {
+  max-width: 100%;
+  max-height: calc(100vh - 48px);
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+#canvas-label {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: #444;
+  pointer-events: none;
+}
+
+/* Controls Panel */
+#controls {
+  width: 300px;
+  min-width: 300px;
+  background: #12121e;
+  border-left: 1px solid #1e1e30;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 0 20px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#controls::-webkit-scrollbar { width: 5px; }
+#controls::-webkit-scrollbar-track { background: #12121e; }
+#controls::-webkit-scrollbar-thumb { background: #2a2a40; border-radius: 3px; }
+
+.app-header {
+  padding: 16px;
+  border-bottom: 1px solid #1e1e30;
+  text-align: center;
+  background: #0d0d1a;
+}
+.app-header h1 { font-size: 15px; font-weight: 600; color: #a78bfa; letter-spacing: 2px; text-transform: uppercase; }
+.app-header p { font-size: 10px; color: #555; margin-top: 2px; }
+
+.section {
+  padding: 12px 14px;
+  border-bottom: 1px solid #1a1a2a;
+}
+
+.section-title {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: #a78bfa;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+/* Upload Area */
+.upload-area {
+  border: 1.5px dashed #2a2a45;
+  border-radius: 8px;
+  padding: 14px 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  background: #0a0a15;
+}
+.upload-area:hover { border-color: #a78bfa; background: #13132a; }
+.upload-area svg { display: block; margin: 0 auto 6px; opacity: 0.5; }
+.upload-area p { font-size: 11px; color: #666; line-height: 1.4; }
+.upload-area p strong { color: #888; }
+
+#file-input { display: none; }
+.media-info { font-size: 10px; color: #a78bfa; text-align: center; margin-top: 6px; min-height: 14px; }
+
+/* Video Controls */
+#video-panel { display: none; margin-top: 10px; }
+
+.seek-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.seek-row input[type=range] { flex: 1; }
+.time-label { font-size: 10px; color: #666; min-width: 38px; text-align: right; }
+
+.btn-row { display: flex; gap: 6px; }
+.btn {
+  flex: 1;
+  background: #1a1a2e;
+  color: #ccd6f6;
+  border: 1px solid #2a2a45;
+  border-radius: 5px;
+  padding: 6px;
+  cursor: pointer;
+  font-size: 11px;
+  transition: all 0.15s;
+  text-align: center;
+}
+.btn:hover { background: #2a2a45; }
+.btn.primary { border-color: #a78bfa; color: #a78bfa; }
+.btn.primary:hover { background: #a78bfa; color: #0d0d14; }
+.btn.accent { border-color: #64ffda; color: #64ffda; background: #0a1a14; }
+.btn.accent:hover { background: #64ffda; color: #0d0d14; }
+
+/* Control Rows */
+.ctrl { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ctrl:last-child { margin-bottom: 0; }
+.ctrl-label { font-size: 11px; color: #9999bb; flex: 0 0 90px; }
+.ctrl-val { font-size: 10px; color: #666; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+
+input[type=range] {
+  flex: 1; height: 4px; appearance: none;
+  background: #2a2a3e; border-radius: 2px; outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  appearance: none; width: 12px; height: 12px; border-radius: 50%;
+  background: #a78bfa; cursor: pointer; transition: transform 0.1s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+select {
+  flex: 1; background: #1a1a2e; color: #ccd6f6;
+  border: 1px solid #2a2a45; border-radius: 4px;
+  padding: 4px 6px; font-size: 11px; outline: none; cursor: pointer;
+}
+select:focus { border-color: #a78bfa; }
+
+input[type=color] {
+  width: 32px; height: 26px; border: 1px solid #2a2a45;
+  border-radius: 4px; cursor: pointer; padding: 2px; background: #1a1a2e;
+}
+input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type=color]::-webkit-color-swatch { border: none; border-radius: 2px; }
+
+input[type=number] {
+  flex: 1; background: #1a1a2e; color: #ccd6f6;
+  border: 1px solid #2a2a45; border-radius: 4px;
+  padding: 4px 6px; font-size: 11px; outline: none;
+  -moz-appearance: textfield;
+}
+input[type=number]:focus { border-color: #a78bfa; }
+/* Hide spin buttons so they don't overlap the time-range inputs */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.toggle { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.toggle:last-child { margin-bottom: 0; }
+.toggle-label { font-size: 11px; color: #9999bb; }
+.switch { position: relative; display: inline-block; width: 34px; height: 18px; }
+.switch input { display: none; }
+.slider-sw {
+  position: absolute; inset: 0; background: #2a2a3e;
+  border-radius: 18px; cursor: pointer; transition: background 0.2s;
+}
+.slider-sw::before {
+  content: ''; position: absolute; left: 2px; top: 2px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #666; transition: transform 0.2s, background 0.2s;
+}
+.switch input:checked + .slider-sw { background: #2a1e4a; }
+.switch input:checked + .slider-sw::before { transform: translateX(16px); background: #a78bfa; }
+
+.conditional { display: none; }
+.conditional.visible { display: flex; }
+.cond-block { display: none; }
+.cond-block.visible { display: block; }
+
+.preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
+.preset-btn {
+  background: #1a1a2e; color: #888; border: 1px solid #2a2a45;
+  border-radius: 4px; padding: 4px 2px; cursor: pointer;
+  font-size: 10px; text-align: center; transition: all 0.15s;
+}
+.preset-btn:hover { border-color: #a78bfa; color: #a78bfa; }
+
+.export-btn-row { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+.progress-wrap { display: none; margin-top: 8px; }
+.progress-track { height: 4px; background: #1a1a2e; border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #a78bfa, #64ffda); border-radius: 2px; width: 0%; transition: width 0.1s; }
+.status-text { font-size: 10px; color: #666; text-align: center; margin-top: 4px; }
+
+.video-export-section { display: none; }
+</style>
+</head>
+<body>
+
+<div id="canvas-container">
+  <canvas id="main-canvas"></canvas>
+  <div id="canvas-label">No source loaded — upload an image or video to begin</div>
+</div>
+
+<div id="controls">
+  <div class="app-header">
+    <h1>Dot Art</h1>
+    <p>Creative Coding Tool</p>
+  </div>
+
+  <!-- SOURCE -->
+  <div class="section">
+    <div class="section-title">Source</div>
+    <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.5">
+        <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
+        <path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/>
+      </svg>
+      <p><strong>Click or drag &amp; drop</strong></p>
+      <p>Image (PNG, JPG, GIF) or Video (MP4, WebM)</p>
+    </div>
+    <input type="file" id="file-input" accept="image/*,video/*">
+    <div class="media-info" id="media-info"></div>
+
+    <div id="video-panel">
+      <div class="seek-row">
+        <input type="range" id="video-seek" min="0" max="100" value="0" step="0.001">
+        <span class="time-label" id="time-label">0.0s</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="play-btn" onclick="togglePlay()">&#9654; Play</button>
+        <button class="btn" onclick="seekToStart()">&#9612;&#9664;</button>
+        <button class="btn" onclick="seekToEnd()">&#9654;&#9612;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRID -->
+  <div class="section">
+    <div class="section-title">Grid</div>
+    <div class="ctrl">
+      <span class="ctrl-label">Spacing</span>
+      <input type="range" id="grid-spacing" min="3" max="80" value="20" step="1" oninput="setP('gridSpacing',+this.value,'v-spacing')">
+      <span class="ctrl-val" id="v-spacing">20</span>
+    </div>
+    <div class="ctrl">
+      <span class="ctrl-label">Offset X</span>
+      <input type="range" id="offset-x" min="0" max="79" value="0" step="1" oninput="setP('offsetX',+this.value,'v-ox')">
+      <span class="ctrl-val" id="v-ox">0</span>
+    </div>
+    <div class="ctrl">
+      <span class="ctrl-label">Offset Y</span>
+      <input type="range" id="offset-y" min="0" max="79" value="0" step="1" oninput="setP('offsetY',+this.value,'v-oy')">
+      <span class="ctrl-val" id="v-oy">0</span>
+    </div>
+  </div>
+
+  <!-- DOTS -->
+  <div class="section">
+    <div class="section-title">Dots</div>
+    <div class="ctrl">
+      <span class="ctrl-label">Min Size</span>
+      <input type="range" id="min-radius" min="0" max="20" value="0" step="0.5" oninput="setP('minRadius',+this.value,'v-minr')">
+      <span class="ctrl-val" id="v-minr">0</span>
+    </div>
+    <div class="ctrl">
+      <span class="ctrl-label">Max Size</span>
+      <input type="range" id="max-radius" min="1" max="40" value="9" step="0.5" oninput="setP('maxRadius',+this.value,'v-maxr')">
+      <span class="ctrl-val" id="v-maxr">9</span>
+    </div>
+    <div class="ctrl">
+      <span class="ctrl-label">Shape</span>
+      <select id="dot-shape" onchange="setP('shape',this.value)">
+        <option value="circle">Circle</option>
+        <option value="square">Square</option>
+        <option value="diamond">Diamond</option>
+        <option value="ring">Ring (outline)</option>
+      </select>
+    </div>
+    <div class="ctrl">
+      <span class="ctrl-label">Opacity</span>
+      <input type="range" id="dot-opacity" min="0" max="255" value="255" step="1" oninput="setP('dotOpacity',+this.value,'v-opacity')">
+      <span class="ctrl-val" id="v-opacity">255</span>
+    </div>
+    <div class="ctrl">
+      <span class="ctrl-label">Contrast</span>
+      <input type="range" id="contrast" min="0" max="4" value="1" step="0.05" oninput="setP('contrast',+this.value,'v-contrast')">
+      <span class="ctrl-val" id="v-contrast">1</span>
+    </div>
+    <div class="ctrl">
+      <span class="ctrl-label">Visibility</span>
+      <select id="dot-visibility" onchange="onDotVisChange(this.value)">
+        <option value="all">All areas</option>
+        <option value="bright-only">Bright only</option>
+        <option value="dark-only">Dark only</option>
+      </select>
+    </div>
+    <div class="ctrl conditional" id="vis-thr-row">
+      <span class="ctrl-label">Threshold</span>
+      <input type="range" id="vis-threshold" min="0" max="1" value="0.5" step="0.01" oninput="setP('dotVisThreshold',+this.value,'v-vis-thr')">
+      <span class="ctrl-val" id="v-vis-thr">0.5</span>
+    </div>
+    <div class="toggle">
+      <span class="toggle-label">Dark areas = Large dots</span>
+      <label class="switch"><input type="checkbox" id="invert-br" checked onchange="setP('invertBrightness',this.checked)"><span class="slider-sw"></span></label>
+    </div>
+  </div>
+
+  <!-- COLOR -->
+  <div class="section">
+    <div class="section-title">Color</div>
+    <div class="ctrl">
+      <span class="ctrl-label">Mode</span>
+      <select id="color-mode" onchange="onColorModeChange(this.value)">
+        <option value="source" selected>From Source</option>
+        <option value="mono">Monochrome</option>
+        <option value="brightness-mono">Brightness Tint</option>
+        <option value="gradient">Gradient</option>
+      </select>
+    </div>
+
+    <div id="row-mono" class="ctrl conditional">
+      <span class="ctrl-label">Dot Color</span>
+      <input type="color" id="mono-color" value="#ffffff" oninput="setP('monoColor',this.value)">
+    </div>
+
+    <div id="block-gradient" class="cond-block">
+      <div class="ctrl">
+        <span class="ctrl-label">Color A (dark)</span>
+        <input type="color" id="grad-a" value="#a78bfa" oninput="setP('gradA',this.value)">
+      </div>
+      <div class="ctrl">
+        <span class="ctrl-label">Color B (bright)</span>
+        <input type="color" id="grad-b" value="#64ffda" oninput="setP('gradB',this.value)">
+      </div>
+    </div>
+
+    <div id="row-btint" class="ctrl conditional">
+      <span class="ctrl-label">Tint Color</span>
+      <input type="color" id="btint-color" value="#a78bfa" oninput="setP('btintColor',this.value)">
+    </div>
+    <div class="toggle">
+      <span class="toggle-label">Invert Dark &amp; Light</span>
+      <label class="switch"><input type="checkbox" id="invert-output" onchange="setP('invertOutput',this.checked)"><span class="slider-sw"></span></label>
+    </div>
+  </div>
+
+  <!-- BACKGROUND -->
+  <div class="section">
+    <div class="section-title">Background</div>
+    <div class="toggle">
+      <span class="toggle-label">Show Background</span>
+      <label class="switch"><input type="checkbox" id="show-bg" checked onchange="onBgToggle(this.checked)"><span class="slider-sw"></span></label>
+    </div>
+    <div class="ctrl" id="bg-color-row">
+      <span class="ctrl-label">BG Color</span>
+      <input type="color" id="bg-color" value="#111111" oninput="setP('bgColor',this.value)">
+    </div>
+  </div>
+
+  <!-- EXPORT -->
+  <div class="section">
+    <div class="section-title">Export</div>
+    <div class="ctrl">
+      <span class="ctrl-label">Width px</span>
+      <input type="number" id="export-w" value="1920" min="100" max="7680" step="1">
+    </div>
+    <div class="ctrl">
+      <span class="ctrl-label">Height px</span>
+      <input type="number" id="export-h" value="1080" min="100" max="7680" step="1">
+    </div>
+    <div class="preset-grid">
+      <button class="preset-btn" onclick="setRes(1920,1080)">1080p</button>
+      <button class="preset-btn" onclick="setRes(3840,2160)">4K</button>
+      <button class="preset-btn" onclick="setRes(1080,1080)">1:1</button>
+      <button class="preset-btn" onclick="setRes(1080,1920)">9:16</button>
+    </div>
+    <div class="toggle">
+      <span class="toggle-label">Transparent BG (PNG)</span>
+      <label class="switch"><input type="checkbox" id="export-transparent" onchange="setP('exportTransparent',this.checked)"><span class="slider-sw"></span></label>
+    </div>
+
+    <div class="export-btn-row">
+      <button class="btn accent" onclick="exportPNG()">&#128190; Export PNG</button>
+      <div class="video-export-section" id="video-export-section">
+        <div class="ctrl" style="margin-top:6px;">
+          <span class="ctrl-label">FPS</span>
+          <select id="export-fps">
+            <option value="24">24 fps</option>
+            <option value="30" selected>30 fps</option>
+            <option value="60">60 fps</option>
+          </select>
+        </div>
+        <div class="btn-row" style="margin-top:5px;gap:4px;">
+          <div class="ctrl" style="flex:1;margin:0;">
+            <span class="ctrl-label" style="font-size:9px;">Start (s)</span>
+            <input type="number" id="export-start" value="0" min="0" step="0.1" style="width:100%;">
+          </div>
+          <div class="ctrl" style="flex:1;margin:0;">
+            <span class="ctrl-label" style="font-size:9px;">End (s)</span>
+            <input type="number" id="export-end" value="" min="0" step="0.1" placeholder="full" style="width:100%;">
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button class="btn accent" onclick="exportFramesZip()">&#127916; Frames (ZIP)</button>
+          <button class="btn primary" onclick="exportWebM()">&#127909; WebM</button>
+        </div>
+        <button class="btn" id="btn-rt-record" onclick="exportWebMRealtime()" style="margin-top:5px;width:100%;color:#444;border-color:#1e1e30;font-size:10px;">&#9210; Real-time Record (fallback)</button>
+        <div id="rt-controls" style="display:none;margin-top:5px;">
+          <div class="btn-row">
+            <button class="btn primary" id="rt-pause-btn" onclick="rtPauseResume()">&#9208; Pause</button>
+            <button class="btn" style="border-color:#c05050;color:#c05050;" onclick="rtStop()">&#9209; Stop &amp; Save</button>
+          </div>
+        </div>
+        <div id="export-controls" style="display:none;margin-top:5px;">
+          <div class="btn-row">
+            <button class="btn primary" id="export-pause-btn" onclick="exportPauseResume()">&#9208; Pause</button>
+            <button class="btn" style="border-color:#c05050;color:#c05050;" onclick="exportCancelFn()">&#10005; Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="status-text" id="status-text"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://unpkg.com/webm-muxer@3/build/webm-muxer.js"></script>
+
+<script>
+// =============================================================
+// STATE
+// =============================================================
+const P = {
+  gridSpacing: 20,
+  offsetX: 0,
+  offsetY: 0,
+  minRadius: 0,
+  maxRadius: 9,
+  shape: 'circle',
+  dotOpacity: 255,
+  contrast: 1,
+  invertBrightness: true,
+  invertOutput: false,   // "Invert Dark & Light" — canvas-level inversion via difference blend
+  dotVisibility: 'all',    // 'all' | 'bright-only' | 'dark-only'
+  dotVisThreshold: 0.5,
+  colorMode: 'source',
+  monoColor: '#ffffff',
+  gradA: '#a78bfa',
+  gradB: '#64ffda',
+  btintColor: '#a78bfa',
+  showBg: true,
+  bgColor: '#111111',
+  exportTransparent: false,
+};
+
+function setP(key, val, labelId) {
+  P[key] = val;
+  if (labelId) {
+    const el = document.getElementById(labelId);
+    if (el) el.textContent = (typeof val === 'number')
+      ? (Number.isInteger(val) ? val : val.toFixed(1))
+      : val;
+  }
+  dirty = true; // any param change requires re-render
+}
+
+// =============================================================
+// CANVAS
+// =============================================================
+const canvas = document.getElementById('main-canvas');
+const ctx    = canvas.getContext('2d');
+let cW = 800, cH = 600;
+
+// Render scheduling — render only when something actually changed
+let dirty = true;
+let lastRenderedTime = -1;     // video.currentTime at last render
+let lastSampledTime  = -2;     // video.currentTime at last sample
+let lastSampledDims  = '';     // sample dims string ('swxsh')
+const TWO_PI = Math.PI * 2;
+
+// Export isolation — set by export functions so renderDots uses a frozen
+// param snapshot rather than the live P object that the user may be changing.
+let _xP  = null;  // null → use live P
+let _xCW = 0;     // 0   → use live cW
+
+// Export state — declared HERE (before loop() runs) to avoid TDZ ReferenceError.
+// loop() checks _exportActive; declaring it after loop() would crash the first call.
+let _exportActive = false;
+let _exportPaused = false;
+let _exportCancel = false;
+
+// Low-res sample canvas: one pixel per dot grid cell.
+// For spacing=20 on an 800px preview: only ~42x28 px instead of 800x600.
+// This is ~256x smaller ImageData -- huge performance win at preview & export.
+const sampleC  = document.createElement('canvas');
+const sampleX  = sampleC.getContext('2d', { willReadFrequently: true });
+let sampleData  = null;
+let sampleDataW = 1, sampleDataH = 1;
+
+// =============================================================
+// MEDIA
+// =============================================================
+let media       = null;   // HTMLImageElement | HTMLVideoElement
+let mediaKind   = null;   // 'image' | 'video'
+let mW = 0, mH = 0;
+let videoPlaying = false;
+
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+const ua = document.getElementById('upload-area');
+ua.addEventListener('dragover', e => { e.preventDefault(); ua.style.borderColor = '#a78bfa'; });
+ua.addEventListener('dragleave', () => { ua.style.borderColor = '#2a2a45'; });
+ua.addEventListener('drop', e => {
+  e.preventDefault();
+  ua.style.borderColor = '#2a2a45';
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+function loadFile(file) {
+  if (file.type.startsWith('image/'))      loadImage(URL.createObjectURL(file));
+  else if (file.type.startsWith('video/')) loadVideo(URL.createObjectURL(file));
+  else document.getElementById('media-info').textContent = 'Unsupported format';
+}
+
+function loadImage(url) {
+  const img = new Image();
+  img.onload = () => {
+    stopVideo();
+    media = img; mediaKind = 'image';
+    mW = img.naturalWidth; mH = img.naturalHeight;
+    document.getElementById('media-info').textContent = mW + ' x ' + mH + ' px';
+    document.getElementById('video-panel').style.display = 'none';
+    document.getElementById('video-export-section').style.display = 'none';
+    document.getElementById('canvas-label').style.display = 'none';
+    resizeCanvas();
+  };
+  img.src = url;
+}
+
+function loadVideo(url) {
+  stopVideo();
+  const vid = document.createElement('video');
+  vid.muted = true;
+  vid.preload = 'metadata';
+  vid.onloadedmetadata = () => {
+    media = vid; mediaKind = 'video';
+    mW = vid.videoWidth; mH = vid.videoHeight;
+    document.getElementById('media-info').textContent =
+      mW + 'x' + mH + '  |  ' + vid.duration.toFixed(2) + 's';
+    document.getElementById('video-panel').style.display = 'block';
+    document.getElementById('video-export-section').style.display = 'block';
+    document.getElementById('canvas-label').style.display = 'none';
+
+    const seek = document.getElementById('video-seek');
+    seek.max = vid.duration;
+    seek.step = 1 / 60;
+
+    // Initialise export time-range to full video
+    const endEl = document.getElementById('export-end');
+    endEl.max   = vid.duration;
+    endEl.value = vid.duration.toFixed(2);
+    document.getElementById('export-start').max = vid.duration;
+
+    vid.addEventListener('timeupdate', () => {
+      document.getElementById('video-seek').value = vid.currentTime;
+      document.getElementById('time-label').textContent = vid.currentTime.toFixed(1) + 's';
+    });
+    vid.addEventListener('ended', () => {
+      videoPlaying = false;
+      document.getElementById('play-btn').textContent = '▶ Play';
+    });
+    resizeCanvas();
+    vid.currentTime = 0;
+  };
+  vid.src = url;
+
+  document.getElementById('video-seek').addEventListener('input', function() {
+    if (media && mediaKind === 'video') media.currentTime = +this.value;
+  });
+}
+
+function stopVideo() {
+  if (media && mediaKind === 'video') {
+    media.pause();
+    videoPlaying = false;
+    document.getElementById('play-btn').textContent = '▶ Play';
+  }
+}
+
+function togglePlay() {
+  if (!media || mediaKind !== 'video') return;
+  if (videoPlaying) {
+    media.pause(); videoPlaying = false;
+    document.getElementById('play-btn').textContent = '▶ Play';
+  } else {
+    media.play(); videoPlaying = true;
+    document.getElementById('play-btn').textContent = '⏸ Pause';
+  }
+}
+function seekToStart() { if (media) media.currentTime = 0; }
+function seekToEnd()   { if (media) media.currentTime = media.duration - 0.001; }
+
+// =============================================================
+// CANVAS SIZING
+// =============================================================
+function resizeCanvas() {
+  const cont = document.getElementById('canvas-container');
+  const maxW = cont.clientWidth - 20;
+  const maxH = cont.clientHeight - 20;
+
+  if (mW && mH) {
+    const aspect = mW / mH;
+    if (maxW / maxH > aspect) {
+      cH = Math.min(maxH, 800);
+      cW = Math.round(cH * aspect);
+    } else {
+      cW = Math.min(maxW, 1000);
+      cH = Math.round(cW / aspect);
+    }
+  } else {
+    cW = Math.min(maxW, 800);
+    cH = Math.min(maxH, 600);
+  }
+  canvas.width  = cW;
+  canvas.height = cH;
+  sampleData = null; // force resample
+  lastSampledDims = '';
+  lastSampledTime = -2;
+  dirty = true;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// =============================================================
+// LOW-RES SAMPLING
+// One pixel per dot cell: sampW = ceil(cW / spacing) + 2
+// Scale-invariant: same number of pixels at any export resolution.
+// =============================================================
+function calcSampDims() {
+  const sw = Math.max(Math.ceil(cW / P.gridSpacing) + 2, 1);
+  const sh = Math.max(Math.ceil(cH / P.gridSpacing) + 2, 1);
+  return { sw, sh };
+}
+
+function updateSample(force) {
+  if (!media) return;
+  const { sw, sh } = calcSampDims();
+  const dimsKey = sw + 'x' + sh;
+  const dimsChanged = dimsKey !== lastSampledDims;
+
+  // For video, skip resample if dims & time both unchanged
+  if (!force && !dimsChanged && mediaKind === 'video'
+      && media.currentTime === lastSampledTime) return;
+  // For static image, sample once per dim change
+  if (!force && !dimsChanged && mediaKind === 'image' && sampleData) return;
+
+  if (sampleC.width !== sw || sampleC.height !== sh) {
+    sampleC.width  = sw;
+    sampleC.height = sh;
+  }
+  try { sampleX.drawImage(media, 0, 0, sw, sh); }
+  catch(e) { return; }
+  sampleData  = sampleX.getImageData(0, 0, sw, sh);
+  sampleDataW = sw;
+  sampleDataH = sh;
+  lastSampledDims = dimsKey;
+  if (mediaKind === 'video') lastSampledTime = media.currentTime;
+}
+
+// Returns a tiny canvas (sw x sh) to sample into for export
+function makeExportSampler() {
+  const { sw, sh } = calcSampDims(); // same dims as preview
+  const c = document.createElement('canvas');
+  c.width = sw; c.height = sh;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  return { c, x, sw, sh };
+}
+
+function getPixel(px, py, data, w, h) {
+  const x = Math.min(Math.max(Math.round(px), 0), w - 1);
+  const y = Math.min(Math.max(Math.round(py), 0), h - 1);
+  const i = (y * w + x) * 4;
+  return { r: data.data[i], g: data.data[i+1], b: data.data[i+2] };
+}
+
+// =============================================================
+// CORE RENDERER
+// bgMode: 'color' = fill P.bgColor | 'clear' = transparent PNG | 'overlay' = no bg
+// imgW/imgH = dimensions of the low-res imgData (not the canvas!)
+// scale = canvasW / cW  (automatically corrects grid for any export resolution)
+// =============================================================
+function renderDots(targetCtx, canvasW, canvasH, imgData, imgW, imgH, bgMode) {
+  // Use snapshot params during export; live P otherwise
+  const Pr    = _xP  || P;
+  const baseCW = _xCW || cW;
+
+  if (bgMode === 'clear') {
+    targetCtx.clearRect(0, 0, canvasW, canvasH);
+  } else if (bgMode === 'color') {
+    targetCtx.fillStyle = Pr.bgColor;
+    targetCtx.fillRect(0, 0, canvasW, canvasH);
+  }
+  // 'overlay': skip — caller already drew checkerboard
+
+  if (!imgData) return;
+
+  // ── Hoist all params into locals ──
+  const data     = imgData.data;
+  const scale    = canvasW / baseCW;
+  const spacing  = Pr.gridSpacing * scale;
+  const maxR     = Pr.maxRadius   * scale;
+  const minR     = Pr.minRadius   * scale;
+  const radRange = maxR - minR;
+  const ox = (Pr.offsetX * scale) % spacing;
+  const oy = (Pr.offsetY * scale) % spacing;
+
+  const alpha    = Pr.dotOpacity / 255;
+  const contrast = Pr.contrast;
+  const invert   = Pr.invertBrightness;
+  const mode     = Pr.colorMode;
+  const shape    = Pr.shape;
+  const visMode  = Pr.dotVisibility;   // 'all' | 'bright-only' | 'dark-only'
+  const visThr   = Pr.dotVisThreshold; // luminance cutoff (0–1)
+
+  // ── Color LUTs: 256 pre-built strings — zero per-dot alloc for non-source modes ──
+  let lutMono = null, lutBtint = null, lutGrad = null;
+  if (mode === 'mono') {
+    const c = hexToRgb(Pr.monoColor);
+    lutMono = 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + alpha + ')';
+  } else if (mode === 'brightness-mono') {
+    const c = hexToRgb(Pr.btintColor);
+    lutBtint = new Array(256);
+    for (let i = 0; i < 256; i++) {
+      const f = i / 255;
+      lutBtint[i] = 'rgba(' + ((c.r * f) | 0) + ',' +
+                              ((c.g * f) | 0) + ',' +
+                              ((c.b * f) | 0) + ',' + alpha + ')';
+    }
+  } else if (mode === 'gradient') {
+    const ga = hexToRgb(Pr.gradA), gb = hexToRgb(Pr.gradB);
+    lutGrad = new Array(256);
+    for (let i = 0; i < 256; i++) {
+      const f = i / 255;
+      lutGrad[i] = 'rgba(' + ((ga.r + f * (gb.r - ga.r)) | 0) + ',' +
+                              ((ga.g + f * (gb.g - ga.g)) | 0) + ',' +
+                              ((ga.b + f * (gb.b - ga.b)) | 0) + ',' + alpha + ')';
+    }
+  }
+
+  const sxRatio = imgW / canvasW;
+  const syRatio = imgH / canvasH;
+  const imgW1   = imgW - 1;
+  const imgH1   = imgH - 1;
+  const invC    = 1 / 255;
+
+  targetCtx.beginPath();
+  let lastFill = null;
+
+  for (let dotX = ox; dotX < canvasW + spacing; dotX += spacing) {
+    let sx = (dotX * sxRatio + 0.5) | 0;
+    if (sx < 0) sx = 0; else if (sx > imgW1) sx = imgW1;
+
+    for (let dotY = oy; dotY < canvasH + spacing; dotY += spacing) {
+      let sy = (dotY * syRatio + 0.5) | 0;
+      if (sy < 0) sy = 0; else if (sy > imgH1) sy = imgH1;
+
+      const idx = (sy * imgW + sx) << 2;
+      const pr = data[idx], pg = data[idx + 1], pb = data[idx + 2];
+
+      // Raw luminance (pre-contrast) — used for visibility check
+      const lumRaw = (0.299 * pr + 0.587 * pg + 0.114 * pb) * invC;
+
+      // Dot visibility: completely skip dots outside the selected luminance range
+      if (visMode === 'bright-only' && lumRaw < visThr) continue;
+      if (visMode === 'dark-only'   && lumRaw > visThr) continue;
+
+      // Luminance after contrast — drives dot size
+      let lum = (lumRaw - 0.5) * contrast + 0.5;
+      if (lum < 0) lum = 0; else if (lum > 1) lum = 1;
+      const t = invert ? (1 - lum) : lum;
+      const r = minR + t * radRange;
+      if (r < 0.5) continue;
+
+      // Fill color
+      let fill;
+      if (mode === 'source') {
+        fill = 'rgba(' + pr + ',' + pg + ',' + pb + ',' + alpha + ')';
+      } else if (mode === 'mono') {
+        fill = lutMono;
+      } else if (mode === 'brightness-mono') {
+        fill = lutBtint[(lum * 255) | 0];
+      } else { // gradient
+        fill = lutGrad[(t * 255) | 0];
+      }
+
+      if (fill !== lastFill) {
+        if (lastFill !== null) targetCtx.fill();
+        targetCtx.beginPath();
+        targetCtx.fillStyle = fill;
+        lastFill = fill;
+      }
+
+      // Inline drawShape
+      if (shape === 'circle') {
+        targetCtx.moveTo(dotX + r, dotY);
+        targetCtx.arc(dotX, dotY, r, 0, TWO_PI);
+      } else if (shape === 'square') {
+        const d = r + r;
+        targetCtx.rect(dotX - r, dotY - r, d, d);
+      } else if (shape === 'diamond') {
+        targetCtx.moveTo(dotX, dotY - r);
+        targetCtx.lineTo(dotX + r, dotY);
+        targetCtx.lineTo(dotX, dotY + r);
+        targetCtx.lineTo(dotX - r, dotY);
+        targetCtx.closePath();
+      } else { // ring
+        const inner = r * 0.5;
+        targetCtx.moveTo(dotX + r, dotY);
+        targetCtx.arc(dotX, dotY, r, 0, TWO_PI);
+        targetCtx.moveTo(dotX + inner, dotY);
+        targetCtx.arc(dotX, dotY, inner, 0, TWO_PI, true);
+      }
+    }
+  }
+  if (lastFill !== null) targetCtx.fill();
+
+  // ── Invert Colors: post-render canvas-level invert (difference blend with white)
+  // Swaps background ↔ dot colors: dark bg → light, light dots → dark, etc.
+  // Works identically for all color modes and background colors.
+  if (Pr.invertOutput) {
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = 'difference';
+    targetCtx.fillStyle = '#ffffff';
+    targetCtx.fillRect(0, 0, canvasW, canvasH);
+    targetCtx.restore();
+  }
+}
+
+function drawShape(tc, x, y, r) {
+  switch (P.shape) {
+    case 'circle':
+      tc.moveTo(x + r, y);
+      tc.arc(x, y, r, 0, Math.PI * 2);
+      break;
+    case 'square':
+      tc.rect(x - r, y - r, r * 2, r * 2);
+      break;
+    case 'diamond':
+      tc.moveTo(x, y - r);
+      tc.lineTo(x + r, y);
+      tc.lineTo(x, y + r);
+      tc.lineTo(x - r, y);
+      tc.closePath();
+      break;
+    case 'ring': {
+      const inner = r * 0.5;
+      tc.moveTo(x + r, y);
+      tc.arc(x, y, r, 0, Math.PI * 2);
+      tc.moveTo(x + inner, y);
+      tc.arc(x, y, inner, 0, Math.PI * 2, true); // CCW = hole via nonzero rule
+      break;
+    }
+  }
+}
+
+// =============================================================
+// RENDER LOOP
+// =============================================================
+function loop() {
+  // Decide whether anything actually needs rendering this frame
+  let needRender = dirty;
+
+  if (media && mediaKind === 'video') {
+    // Video advanced? Then we must re-sample + re-render
+    if (media.currentTime !== lastRenderedTime) {
+      needRender = true;
+      lastRenderedTime = media.currentTime;
+    }
+  }
+
+  if (needRender && !_exportActive) {
+    // Skip live re-render while export is running — export has its own canvas and
+    // uses _xP (frozen params). Competing renderDots calls waste CPU & cause jank.
+    if (media) {
+      updateSample();
+      if (!P.showBg) {
+        drawChecker(ctx, cW, cH);
+        renderDots(ctx, cW, cH, sampleData, sampleDataW, sampleDataH, 'overlay');
+      } else {
+        renderDots(ctx, cW, cH, sampleData, sampleDataW, sampleDataH, 'color');
+      }
+    } else {
+      if (!P.showBg) drawChecker(ctx, cW, cH);
+      else {
+        ctx.fillStyle = P.bgColor;
+        ctx.fillRect(0, 0, cW, cH);
+      }
+    }
+    dirty = false;
+  }
+
+  requestAnimationFrame(loop);
+}
+
+function drawChecker(tc, w, h) {
+  const s = 16;
+  for (let x = 0; x < w; x += s) {
+    for (let y = 0; y < h; y += s) {
+      tc.fillStyle = ((x / s + y / s) % 2 === 0) ? '#222230' : '#1a1a26';
+      tc.fillRect(x, y, s, s);
+    }
+  }
+}
+
+loop();
+
+// =============================================================
+// UI HELPERS
+// =============================================================
+function onColorModeChange(mode) {
+  P.colorMode = mode;
+  document.getElementById('row-mono').classList.toggle('visible', mode === 'mono');
+  document.getElementById('block-gradient').classList.toggle('visible', mode === 'gradient');
+  document.getElementById('row-btint').classList.toggle('visible', mode === 'brightness-mono');
+  dirty = true;
+}
+
+function onBgToggle(checked) {
+  P.showBg = checked;
+  document.getElementById('bg-color-row').style.opacity      = checked ? '1' : '0.4';
+  document.getElementById('bg-color-row').style.pointerEvents = checked ? '' : 'none';
+  dirty = true;
+}
+
+function setRes(w, h) {
+  document.getElementById('export-w').value = w;
+  document.getElementById('export-h').value = h;
+}
+
+function hexToRgb(hex) {
+  const v = parseInt(hex.replace('#', ''), 16);
+  return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
+}
+
+// =============================================================
+// SEEK / TIMING HELPERS
+// =============================================================
+
+// seekAccurate: uses requestVideoFrameCallback when available
+// — ensures the decoded frame pixels are actually ready before we sample
+function seekAccurate(vid, time) {
+  const t = Math.min(Math.max(time, 0), vid.duration - 0.001);
+  return new Promise(resolve => {
+    if ('requestVideoFrameCallback' in vid) {
+      vid.requestVideoFrameCallback((_, meta) => resolve(meta.mediaTime));
+      vid.currentTime = t;
+    } else {
+      vid.onseeked = () => { vid.onseeked = null; resolve(vid.currentTime); };
+      vid.currentTime = t;
+    }
+  });
+}
+
+// Web Worker tick — bypasses browser throttling in background tabs.
+// setTimeout(0) degrades to ~1 s when tab is hidden; Worker postMessage does not.
+const _tickWorker = (() => {
+  try {
+    return new Worker(URL.createObjectURL(new Blob(
+      ['self.onmessage=()=>self.postMessage(0)'],
+      { type: 'application/javascript' }
+    )));
+  } catch(_) { return null; }
+})();
+// When the tab is VISIBLE: yield via requestAnimationFrame so the browser can
+// repaint the progress bar and handle UI events between frames.
+// When the tab is HIDDEN: yield via Worker postMessage, which is not throttled
+// (setTimeout gets throttled to ≥1 s in hidden tabs).
+function tick() {
+  if (!document.hidden) return new Promise(r => requestAnimationFrame(r));
+  if (_tickWorker) return new Promise(r => { _tickWorker.onmessage = r; _tickWorker.postMessage(0); });
+  return new Promise(r => setTimeout(r, 0));
+}
+
+// Export-specific seek: uses 'seeked' event, NOT requestVideoFrameCallback.
+// rVFC waits for the compositor to present a frame — it never fires in background
+// tabs (tab hidden → no compositing → promise hangs → export freezes + buttons
+// stop responding). 'seeked' fires as soon as the browser decodes the frame,
+// regardless of tab visibility. A 5 s timeout prevents a permanent hang.
+function seekForExport(vid, time) {
+  const t = Math.min(Math.max(time, 0), vid.duration - 0.001);
+  if (Math.abs(vid.currentTime - t) < 0.001) return Promise.resolve(vid.currentTime);
+  return new Promise(resolve => {
+    let timer;
+    const done = () => {
+      vid.removeEventListener('seeked', done);
+      clearTimeout(timer);
+      resolve(vid.currentTime);
+    };
+    vid.addEventListener('seeked', done);
+    timer = setTimeout(done, 5000); // safety fallback
+    vid.currentTime = t;
+  });
+}
+
+function showStatus(msg, showBar) {
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('status-text').textContent = msg;
+  document.getElementById('progress-track') &&
+    (document.getElementById('progress-fill').parentElement.style.display =
+      showBar ? 'block' : 'none');
+}
+
+function setProgress(pct) {
+  document.getElementById('progress-fill').style.width = Math.min(100, pct) + '%';
+}
+
+// =============================================================
+// ISOLATED MEDIA CLONE
+// Creates a separate video element from the same blob URL so the
+// export can seek freely without affecting the live preview.
+// =============================================================
+async function cloneMedia() {
+  if (!media || !media.src) return media;
+  const vid = document.createElement('video');
+  vid.muted   = true;
+  vid.preload = 'auto';
+  vid.src     = media.src;
+  // Wait until browser can decode at least one frame
+  await new Promise(r => {
+    if (vid.readyState >= 3) { r(); return; }
+    vid.oncanplay      = r;
+    vid.onloadeddata   = () => { if (vid.readyState >= 2) r(); };
+    vid.onloadedmetadata = () => { if (vid.readyState >= 3) r(); };
+    vid.load();
+  });
+  return vid;
+}
+
+// =============================================================
+// EXPORT PNG
+// =============================================================
+async function exportPNG() {
+  const ew = +document.getElementById('export-w').value;
+  const eh = +document.getElementById('export-h').value;
+
+  showStatus('Rendering ' + ew + 'x' + eh + '...', false);
+  await tick();
+
+  // Low-res sampler: same grid-cell resolution regardless of export size
+  const { c: sc2, x: sx2, sw, sh } = makeExportSampler();
+  if (media) sx2.drawImage(media, 0, 0, sw, sh);
+  const imgData = media ? sx2.getImageData(0, 0, sw, sh) : null;
+
+  const off    = document.createElement('canvas');
+  off.width    = ew;
+  off.height   = eh;
+  const offCtx = off.getContext('2d');
+
+  const bgMode = (P.exportTransparent || !P.showBg) ? 'clear' : 'color';
+  renderDots(offCtx, ew, eh, imgData, sw, sh, bgMode);
+
+  off.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
+    a.download = 'dot-art-' + ew + 'x' + eh + '.png';
+    a.click();
+    showStatus('Saved: dot-art-' + ew + 'x' + eh + '.png', false);
+  }, 'image/png');
+}
+
+// =============================================================
+// EXPORT STATE  —  shared by exportFramesZip & exportWebM
+// (variables declared near top of file to avoid TDZ crash in loop())
+// =============================================================
+
+// Returns { startTime, endTime, totalFrames } clamped to video duration.
+function _exportTimeRange(fps) {
+  const dur = media ? media.duration : 0;
+  const rawStart = parseFloat(document.getElementById('export-start').value) || 0;
+  const rawEnd   = parseFloat(document.getElementById('export-end').value)   || dur;
+  const startTime = Math.max(0, Math.min(rawStart, dur));
+  const endTime   = Math.max(startTime + 1 / fps, Math.min(rawEnd, dur));
+
+  // Math.ceil — never round down. Example: 9.97 s × 30 fps = 299.1 → ceil = 300.
+  // Math.round would give 299 frames, missing the last frame of every non-integer
+  // duration. ceil ensures we always get at least fps frames per second.
+  const totalFrames = Math.max(1, Math.ceil((endTime - startTime) * fps));
+  return { startTime, endTime, totalFrames };
+}
+
+// Compute the seek target for output frame f within the selected time range.
+// Clamps to endTime so the last frame never drifts past the user's chosen end.
+function _frameTime(f, fps, startTime, endTime) {
+  return Math.min(startTime + f / fps, endTime);
+}
+
+function _exportShow() {
+  _exportActive = true; _exportPaused = false; _exportCancel = false;
+  document.getElementById('export-controls').style.display = 'block';
+  document.getElementById('export-pause-btn').textContent = '⏸ Pause';
+}
+function _exportHide() {
+  _exportActive = false;
+  document.getElementById('export-controls').style.display = 'none';
+}
+function exportPauseResume() {
+  if (!_exportActive) return;
+  _exportPaused = !_exportPaused;
+  document.getElementById('export-pause-btn').textContent = _exportPaused ? '▶ Resume' : '⏸ Pause';
+}
+function exportCancelFn() {
+  if (!_exportActive) return;
+  _exportCancel = true;
+  _exportPaused = false; // unblock if currently paused
+}
+
+// Called at the start of each export frame.
+// • Blocks if paused (using tick/rAF so Resume/Cancel buttons stay responsive).
+// • Returns true → caller should abort.
+// • Yields once per frame using Worker postMessage (~0ms overhead).
+//
+// WHY NOT rAF here: rAF waits ~16ms for a vsync. With 30fps targets (33ms/frame),
+// that adds 16ms systematic overhead → MediaRecorder timestamps frames at
+// 49ms intervals minimum → video plays at ~20fps even with "correct" pacing.
+// Worker postMessage returns in <1ms and is not throttled in hidden tabs.
+async function _exportTick() {
+  while (_exportPaused && !_exportCancel) await tick(); // rAF is fine while paused
+  if (_exportCancel) return true;
+  // Fast yield: Worker (~0ms) in all tab states; setTimeout(0) as fallback.
+  if (_tickWorker) {
+    await new Promise(r => { _tickWorker.onmessage = r; _tickWorker.postMessage(0); });
+  } else {
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return false;
+}
+
+// =============================================================
+// EXPORT FRAMES ZIP  —  AE-style: seek → render → encode, one frame at a time.
+// No large in-memory buffer. Each output frame comes from a unique source frame.
+// =============================================================
+async function exportFramesZip() {
+  if (!media || mediaKind !== 'video') return;
+  if (_exportActive) return;
+
+  const ew  = +document.getElementById('export-w').value;
+  const eh  = +document.getElementById('export-h').value;
+  const fps = +document.getElementById('export-fps').value;
+  const { startTime, endTime, totalFrames } = _exportTimeRange(fps);
+
+  // Snapshot: freeze params + scale base so UI changes don't affect export
+  _xP  = JSON.parse(JSON.stringify(P));
+  _xCW = cW;
+  const bgMode = (_xP.exportTransparent || !_xP.showBg) ? 'clear' : 'color';
+
+  const off    = document.createElement('canvas');
+  off.width    = ew; off.height = eh;
+  const offCtx = off.getContext('2d');
+  const { c: sc2, x: sx2, sw, sh } = makeExportSampler();
+  const zip    = new JSZip();
+
+  document.getElementById('progress-wrap').style.display = 'block';
+  setProgress(0);
+  _exportShow();
+
+  const vid = await cloneMedia();
+  showStatus('Rendering ' + totalFrames + ' frames (' + startTime.toFixed(1) + 's – ' + endTime.toFixed(1) + 's)...', true);
+
+  let cancelled = false;
+  for (let f = 0; f < totalFrames; f++) {
+    if (await _exportTick()) { cancelled = true; break; }
+    // AE-style: seek to this frame's exact time within the selected range
+    await seekForExport(vid, _frameTime(f, fps, startTime, endTime));
+    sx2.drawImage(vid, 0, 0, sw, sh);
+    renderDots(offCtx, ew, eh, sx2.getImageData(0, 0, sw, sh), sw, sh, bgMode);
+
+    const b64 = off.toDataURL('image/png').split(',')[1];
+    zip.file('frame_' + String(f).padStart(6, '0') + '.png', b64, { base64: true });
+
+    setProgress((f + 1) / totalFrames * 90);
+    showStatus('Rendering ' + (f + 1) + ' / ' + totalFrames);
+  }
+
+  if (vid !== media) vid.src = '';
+  _xP = null; _xCW = 0; dirty = true;
+  _exportHide();
+
+  if (cancelled) {
+    showStatus('Export cancelled.', false);
+    setProgress(0);
+    return;
+  }
+
+  showStatus('Building ZIP...', true);
+  const blob = await zip.generateAsync(
+    { type: 'blob' },
+    meta => setProgress(90 + meta.percent * 0.1)
+  );
+  const a = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = 'dot-art-' + fps + 'fps.zip';
+  a.click();
+  showStatus('Done! ' + totalFrames + ' frames @ ' + fps + ' fps — import in your editor', false);
+  setProgress(0);
+}
+
+// =============================================================
+// EXPORT WebM  —  AE-style: seek → render → encode, one frame at a time.
+//   Path A: VideoEncoder + webm-muxer (Chrome/Edge 94+) — fast, exact timestamps.
+//   Path B: captureStream(0) + requestFrame() via MediaRecorder fallback.
+// No large in-memory buffer. Memory stays flat across any video length.
+// =============================================================
+async function exportWebM() {
+  if (!media || mediaKind !== 'video') return;
+  if (_exportActive) return; // already exporting
+
+  document.getElementById('progress-wrap').style.display = 'block';
+  setProgress(0);
+  _exportShow();
+
+  const ew  = +document.getElementById('export-w').value;
+  const eh  = +document.getElementById('export-h').value;
+  const fps = +document.getElementById('export-fps').value;
+  const { startTime, endTime, totalFrames } = _exportTimeRange(fps);
+  const frameDurationUs = Math.round(1_000_000 / fps);
+
+  // Snapshot params + scale base — isolates export from live UI changes
+  _xP  = JSON.parse(JSON.stringify(P));
+  _xCW = cW;
+
+  const off    = document.createElement('canvas');
+  off.width    = ew;
+  off.height   = eh;
+  const offCtx = off.getContext('2d');
+  const { c: sc2, x: sx2, sw, sh } = makeExportSampler();
+
+  const vid = await cloneMedia();
+
+  // Detect encoder availability and show clear diagnostics.
+  // webm-muxer v3 exposes { Muxer, ArrayBufferTarget } as WebmMuxer global via IIFE.
+  // v5 removed IIFE → WebmMuxer is undefined → VideoEncoder silently skipped → MediaRecorder fallback → wrong fps.
+  const hasWM  = typeof WebmMuxer === 'object' && typeof WebmMuxer.Muxer === 'function';
+  const hasVE  = 'VideoEncoder' in window;
+  const useVE  = hasWM && hasVE;
+
+  if (!useVE) {
+    const why = !hasVE ? 'browser không hỗ trợ VideoEncoder'
+                       : 'thư viện WebM muxer chưa tải xong';
+    showStatus('⚠ ' + why + ' — dùng MediaRecorder (fps có thể không chính xác khi render chậm)', false);
+    await new Promise(r => setTimeout(r, 1800));
+  }
+
+  let encodeOk = false;
+  try {
+    if (useVE) {
+      await _aeEncodeVideoEncoder(vid, off, offCtx, sx2, sw, sh, ew, eh, fps, totalFrames, frameDurationUs, startTime, endTime);
+      encodeOk = true;
+    }
+  } catch(err) {
+    if (err.message === 'cancelled') { /* fall through to cleanup */ }
+    else {
+      const msg = 'VideoEncoder lỗi: ' + err.message + ' — chuyển sang MediaRecorder';
+      showStatus('⚠ ' + msg, false);
+      console.warn(msg, err);
+      await new Promise(r => setTimeout(r, 1800));
+    }
+  }
+  if (!encodeOk && !_exportCancel) {
+    await _aeEncodeMediaRecorder(vid, off, offCtx, sx2, sw, sh, ew, eh, fps, totalFrames, startTime, endTime);
+  }
+
+  if (vid !== media) vid.src = '';
+  _xP = null; _xCW = 0; dirty = true;
+  _exportHide();
+
+  if (_exportCancel) {
+    showStatus('Export cancelled.', false);
+    setProgress(0);
+  }
+}
+
+// =============================================================
+// REAL-TIME RECORD  —  with pause / stop controls
+// Plays the video and records the canvas in real time.
+// User can pause/resume and stop at any point.
+// =============================================================
+let _rtActive   = false;
+let _rtPaused   = false;
+let _rtRecorder = null;
+let _rtStop     = null;   // call to abort the rAF loop
+
+async function exportWebMRealtime() {
+  if (_rtActive) return; // already recording
+  if (!media || mediaKind !== 'video') return;
+
+  _rtActive = true;
+  _rtPaused = false;
+
+  const ew  = +document.getElementById('export-w').value;
+  const eh  = +document.getElementById('export-h').value;
+  const fps = +document.getElementById('export-fps').value;
+
+  const off    = document.createElement('canvas');
+  off.width    = ew;
+  off.height   = eh;
+  const offCtx = off.getContext('2d');
+  const { c: sc2, x: sx2, sw, sh } = makeExportSampler();
+
+  // Show controls, hide the start button while recording
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('rt-controls').style.display = 'block';
+  document.getElementById('btn-rt-record').style.display = 'none';
+  document.getElementById('rt-pause-btn').textContent = '⏸ Pause';
+  setProgress(0);
+
+  const stream = off.captureStream(fps);
+  let mimeType = 'video/webm;codecs=vp9';
+  if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm;codecs=vp8';
+  if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm';
+
+  _rtRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 15_000_000 });
+  const chunks = [];
+  _rtRecorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+  _rtRecorder.start(100);
+
+  await seekAccurate(media, 0);
+  sx2.drawImage(media, 0, 0, sw, sh);
+  renderDots(offCtx, ew, eh, sx2.getImageData(0, 0, sw, sh), sw, sh, 'color');
+  media.play();
+
+  // rAF loop — renders until user stops or video ends
+  await new Promise(resolve => {
+    _rtStop = resolve;
+    let lastTime = -1;
+    function frame() {
+      if (!_rtActive) { resolve(); return; }
+      if (!_rtPaused) {
+        const t = media.currentTime;
+        if (t !== lastTime) {
+          sx2.drawImage(media, 0, 0, sw, sh);
+          renderDots(offCtx, ew, eh, sx2.getImageData(0, 0, sw, sh), sw, sh, 'color');
+          lastTime = t;
+        }
+        const dur = media.duration || 1;
+        setProgress(Math.min(100, t / dur * 100));
+        showStatus('⏺ Recording... ' + t.toFixed(1) + 's / ' + dur.toFixed(1) + 's');
+        if (media.ended) { resolve(); return; }
+      } else {
+        showStatus('⏸ Paused — ' + media.currentTime.toFixed(1) + 's recorded');
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+
+  _rtActive = false;
+  media.pause();
+  _rtRecorder.stop();
+
+  // Hide controls, re-show start button
+  document.getElementById('rt-controls').style.display = 'none';
+  document.getElementById('btn-rt-record').style.display = '';
+
+  await new Promise(r => _rtRecorder.addEventListener('stop', () => {
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'dot-art-realtime.webm';
+    a.click();
+    showStatus('Real-time WebM saved!', false);
+    setProgress(0);
+    _rtRecorder = null;
+    r();
+  }, { once: true }));
+}
+
+function rtPauseResume() {
+  if (!_rtActive) return;
+  _rtPaused = !_rtPaused;
+  const btn = document.getElementById('rt-pause-btn');
+  if (_rtPaused) {
+    media.pause();
+    if (_rtRecorder && _rtRecorder.state === 'recording') _rtRecorder.pause();
+    btn.textContent = '▶ Resume';
+  } else {
+    media.play();
+    if (_rtRecorder && _rtRecorder.state === 'paused') _rtRecorder.resume();
+    btn.textContent = '⏸ Pause';
+  }
+}
+
+function rtStop() {
+  if (!_rtActive) return;
+  _rtActive = false; // causes the rAF loop to resolve
+}
+
+// ── Path A: VideoEncoder + webm-muxer ────────────────────────
+// AE-style: seek to each frame → render → encode immediately. No frame buffer.
+async function _aeEncodeVideoEncoder(vid, off, offCtx, sx2, sw, sh, ew, eh, fps, totalFrames, frameDurationUs, startTime, endTime) {
+  startTime = startTime || 0;
+  endTime   = endTime   || (startTime + totalFrames / fps);
+  const { Muxer, ArrayBufferTarget } = WebmMuxer;
+
+  const CODECS = [
+    { enc: 'vp09.00.10.08', mux: 'V_VP9' },
+    { enc: 'vp8',           mux: 'V_VP8' },
+  ];
+  let codec = null;
+  for (const c of CODECS) {
+    let ok = false;
+    try {
+      const r = await VideoEncoder.isConfigSupported(
+        { codec: c.enc, width: ew, height: eh, bitrate: 12_000_000, framerate: fps }
+      );
+      ok = r.supported;
+    } catch(_) {}
+    if (ok) { codec = c; break; }
+  }
+  if (!codec) throw new Error('No supported VideoEncoder codec found');
+
+  const target = new ArrayBufferTarget();
+  const muxer  = new Muxer({
+    target,
+    video: { codec: codec.mux, width: ew, height: eh, frameRate: fps }
+  });
+
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    error:  e => { throw e; }
+  });
+  encoder.configure({
+    codec:        codec.enc,
+    width:        ew,
+    height:       eh,
+    bitrate:      12_000_000,
+    bitrateMode:  'variable',   // VBR — better quality/size than CBR
+    framerate:    fps,
+    latencyMode:  'quality',
+  });
+
+  const keyInterval = Math.round(fps * 2);
+
+  showStatus('🎬 GPU VideoEncoder (' + codec.enc.slice(0, 3).toUpperCase() + ') — ' + totalFrames + ' frames @ ' + fps + ' fps — frame-accurate timestamps', true);
+  for (let f = 0; f < totalFrames; f++) {
+    if (await _exportTick()) { encoder.close(); throw new Error('cancelled'); }
+
+    // AE-style: seek to this frame's exact time within the selected range
+    await seekForExport(vid, _frameTime(f, fps, startTime, endTime));
+    sx2.drawImage(vid, 0, 0, sw, sh);
+    renderDots(offCtx, ew, eh, sx2.getImageData(0, 0, sw, sh), sw, sh, 'color');
+
+    // ── Fixed Delta Time: timestamp = f × (1 000 000 / fps) µs ──────────────
+    // This is simulated time, NOT wall-clock. The encoder takes as long as it
+    // needs per frame; the container still sees exact 30/60fps timestamps.
+    const ts = f * frameDurationUs;
+
+    // GPU-resident ImageBitmap → VideoFrame avoids a CPU→GPU round-trip.
+    // createImageBitmap transfers canvas pixels to GPU memory; VideoEncoder
+    // reads from there directly via the hardware codec.
+    const bitmap = await createImageBitmap(off);
+    const vf = new VideoFrame(bitmap, { timestamp: ts, duration: frameDurationUs });
+    bitmap.close();
+    encoder.encode(vf, { keyFrame: f % keyInterval === 0 });
+    vf.close();
+
+    setProgress((f + 1) / totalFrames * 90);
+    showStatus('🎬 GPU Encoding ' + (f + 1) + ' / ' + totalFrames + ' — ' + fps + ' fps');
+
+    if (encoder.encodeQueueSize > 10)
+      await new Promise(r => encoder.addEventListener('dequeue', r, { once: true }));
+  }
+
+  showStatus('Finalizing WebM...', true);
+  await encoder.flush();
+  encoder.close();
+  muxer.finalize();
+
+  const blob = new Blob([target.buffer], { type: 'video/webm' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = 'dot-art-' + fps + 'fps.webm';
+  a.click();
+  showStatus('WebM exported — ' + fps + ' fps, ' + totalFrames + ' frames!', false);
+  setProgress(0);
+}
+
+// ── Path B: MediaRecorder fallback ───────────────────────────
+// AE-style: seek to each frame → render → push via requestFrame(). No frame buffer.
+// Paced to target fps so MediaRecorder timestamps stay correct.
+async function _aeEncodeMediaRecorder(vid, off, offCtx, sx2, sw, sh, ew, eh, fps, totalFrames, startTime, endTime) {
+  startTime = startTime || 0;
+  endTime   = endTime   || (startTime + totalFrames / fps);
+  const frameMs = 1000 / fps;
+
+  const stream = off.captureStream(0); // 0 = no auto capture; we push manually
+  const track  = stream.getVideoTracks()[0];
+
+  let mimeType = 'video/webm;codecs=vp9';
+  if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm;codecs=vp8';
+  if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = 'video/webm';
+
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 15_000_000 });
+  const chunks   = [];
+  recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+  recorder.start();
+
+  showStatus('📼 MediaRecorder — ' + totalFrames + ' frames @ ' + fps + ' fps (fps chính xác khi render < ' + frameMs.toFixed(0) + 'ms/frame)', true);
+
+  let cancelled = false;
+  for (let f = 0; f < totalFrames; f++) {
+    if (await _exportTick()) { cancelled = true; break; }
+
+    // t0 AFTER _exportTick so we measure only seek+render time, not the yield overhead.
+    // _exportTick now uses Worker (~0ms) so the systematic 16ms rAF overhead is gone.
+    const t0 = performance.now();
+
+    // AE-style: seek to this frame's exact time within the selected range
+    await seekForExport(vid, _frameTime(f, fps, startTime, endTime));
+    sx2.drawImage(vid, 0, 0, sw, sh);
+    renderDots(offCtx, ew, eh, sx2.getImageData(0, 0, sw, sh), sw, sh, 'color');
+
+    // Wait out remainder of frame budget BEFORE requestFrame so the MediaRecorder
+    // wall-clock timestamp lands at the right interval from the previous frame.
+    const elapsed = performance.now() - t0;
+    const wait = frameMs - elapsed;
+    if (wait > 1) await new Promise(r => setTimeout(r, wait));
+
+    track.requestFrame(); // timestamp = wall-clock now; interval ≈ frameMs when render is fast
+
+    if (f % 8 === 0 && !document.hidden) await new Promise(r => requestAnimationFrame(r));
+    setProgress((f + 1) / totalFrames * 90);
+    showStatus('📼 Encoding ' + (f + 1) + ' / ' + totalFrames + ' — render ' + elapsed.toFixed(0) + 'ms' + (elapsed > frameMs ? ' ⚠ chậm' : ''));
+  }
+
+  recorder.stop();
+  if (!cancelled) {
+    await new Promise(resolve => {
+      recorder.addEventListener('stop', () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'dot-art-' + fps + 'fps.webm';
+        a.click();
+        showStatus('WebM exported — ' + totalFrames + ' frames!', false);
+        setProgress(0);
+        resolve();
+      }, { once: true });
+    });
+  }
+}
+
+// =============================================================
+// UI HELPER FUNCTIONS
+// =============================================================
+
+function onDotVisChange(mode) {
+  P.dotVisibility = mode;
+  // Show threshold slider only when a visibility mode is active
+  document.getElementById('vis-thr-row').classList.toggle('visible', mode !== 'all');
+  dirty = true;
+}
+</script>
+</body>
+</html>
